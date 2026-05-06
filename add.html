@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>New Patient Intake</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #eef2f9; margin: 0; padding: 30px 20px; }
+        .container { max-width: 700px; margin: 0 auto; }
+        .form-card { background: white; border-radius: 32px; padding: 35px; box-shadow: 0 20px 35px rgba(0,0,0,0.1); }
+        h2 { color: #1e3a8a; margin-bottom: 10px; }
+        .step { margin-bottom: 30px; border-bottom: 1px solid #e2e8f0; padding-bottom: 25px; }
+        .step-title { font-size: 20px; font-weight: 700; color: #0f172a; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+        .step-number { background: #3b82f6; color: white; width: 30px; height: 30px; border-radius: 30px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+        label { display: block; margin-top: 15px; font-weight: 600; color: #0f172a; }
+        input, select, textarea { width: 100%; padding: 12px 16px; margin-top: 6px; border: 1px solid #cbd5e1; border-radius: 40px; font-size: 14px; }
+        textarea { border-radius: 20px; resize: vertical; }
+        .dynamic-list { background: #f8fafc; border-radius: 20px; padding: 15px; margin-top: 15px; }
+        .list-item { background: white; padding: 8px 15px; border-radius: 40px; margin: 8px 0; display: flex; justify-content: space-between; align-items: center; }
+        .add-row { display: flex; gap: 10px; margin-top: 10px; }
+        .add-row input { flex: 1; margin: 0; }
+        .add-row button { width: auto; padding: 8px 20px; margin: 0; }
+        button { background: #3b82f6; color: white; border: none; padding: 12px 24px; border-radius: 40px; font-weight: 600; cursor: pointer; margin-top: 15px; }
+        .btn-secondary { background: #64748b; }
+        .remove-item { background: #ef4444; padding: 4px 12px; font-size: 12px; border-radius: 30px; }
+        .flex-buttons { display: flex; gap: 15px; justify-content: space-between; margin-top: 20px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="form-card">
+        <h2>📋 New Patient Intake</h2>
+        <p style="color: #475569; margin-bottom: 25px;">Complete all sections to create a full medical file and book appointment.</p>
+
+        <!-- Step 1: Basic Info -->
+        <div class="step">
+            <div class="step-title"><span class="step-number">1</span> Personal Information</div>
+            <label>Full Name</label>
+            <input type="text" id="name" placeholder="e.g. Шериф Абдулла " required>
+            <label>Age</label>
+            <input type="number" id="age" placeholder="Age (1-120)" required>
+            <label>Date of Birth</label>
+            <input type="date" id="birthday" required>
+        </div>
+
+        <!-- Step 2: Allergies -->
+        <div class="step">
+            <div class="step-title"><span class="step-number">2</span> Allergies</div>
+            <p style="margin-bottom: 10px;">Does the patient have any known allergies?</p>
+            <select id="hasAllergies">
+                <option value="no">No known allergies</option>
+                <option value="yes">Yes, the patient has allergies</option>
+            </select>
+            <div id="allergiesContainer" style="display: none;">
+                <div class="dynamic-list">
+                    <div id="allergiesList"></div>
+                    <div class="add-row">
+                        <input type="text" id="newAllergy" placeholder="e.g. Penicillin, Peanuts...">
+                        <button type="button" id="addAllergyBtn">+ Add</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 3: Medical Conditions -->
+        <div class="step">
+            <div class="step-title"><span class="step-number">3</span> Medical Conditions</div>
+            <div class="dynamic-list">
+                <div id="illnessesList"></div>
+                <div class="add-row">
+                    <input type="text" id="newIllness" placeholder="e.g. Hypertension, Diabetes...">
+                    <button type="button" id="addIllnessBtn">+ Add</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 4: Book Appointment -->
+        <div class="step">
+            <div class="step-title"><span class="step-number">4</span> Book Appointment</div>
+            <label>Date</label>
+            <input type="date" id="appDate" required>
+            <label>Time (8:00 - 18:00)</label>
+            <input type="time" id="appTime" required min="08:00" max="18:00" step="1800">
+            <label>Reason for Visit</label>
+            <textarea id="appReason" rows="2" placeholder="e.g. Cough, fever, checkup..."></textarea>
+        </div>
+
+        <div class="flex-buttons">
+            <button type="button" class="btn-secondary" onclick="window.location.href='index.html'">Cancel</button>
+            <button type="button" id="submitBtn">💾 Save Patient File</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let allergies = [];
+    let illnesses = [];
+
+    function renderAllergies() {
+        const container = document.getElementById("allergiesList");
+        if (allergies.length === 0) { container.innerHTML = "<p><em>No allergies added yet.</em></p>"; }
+        else {
+            let html = "";
+            allergies.forEach((a, idx) => { html += `<div class="list-item">${escapeHtml(a)} <button class="remove-item" data-type="allergy" data-idx="${idx}">✖ Remove</button></div>`; });
+            container.innerHTML = html;
+        }
+        attachRemoveEvents();
+    }
+    function renderIllnesses() {
+        const container = document.getElementById("illnessesList");
+        if (illnesses.length === 0) { container.innerHTML = "<p><em>No conditions added yet.</em></p>"; }
+        else {
+            let html = "";
+            illnesses.forEach((ill, idx) => { html += `<div class="list-item">${escapeHtml(ill)} <button class="remove-item" data-type="illness" data-idx="${idx}">✖ Remove</button></div>`; });
+            container.innerHTML = html;
+        }
+        attachRemoveEvents();
+    }
+    function attachRemoveEvents() {
+        document.querySelectorAll('.remove-item').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const type = btn.getAttribute('data-type');
+                const idx = parseInt(btn.getAttribute('data-idx'));
+                if (type === 'allergy') allergies.splice(idx, 1);
+                if (type === 'illness') illnesses.splice(idx, 1);
+                renderAllergies();
+                renderIllnesses();
+            });
+        });
+    }
+
+    document.getElementById("hasAllergies").addEventListener("change", (e) => {
+        document.getElementById("allergiesContainer").style.display = e.target.value === "yes" ? "block" : "none";
+        if (e.target.value === "no") { allergies = []; renderAllergies(); }
+    });
+    document.getElementById("addAllergyBtn").onclick = () => {
+        const val = document.getElementById("newAllergy").value.trim();
+        if (val) { allergies.push(val); document.getElementById("newAllergy").value = ""; renderAllergies(); }
+    };
+    document.getElementById("addIllnessBtn").onclick = () => {
+        const val = document.getElementById("newIllness").value.trim();
+        if (val) { illnesses.push(val); document.getElementById("newIllness").value = ""; renderIllnesses(); }
+    };
+    document.getElementById("submitBtn").onclick = () => {
+        const name = document.getElementById("name").value.trim();
+        const age = document.getElementById("age").value;
+        const birthday = document.getElementById("birthday").value;
+        const appDate = document.getElementById("appDate").value;
+        const appTime = document.getElementById("appTime").value;
+        const appReason = document.getElementById("appReason").value.trim();
+        
+        if (!name || !age || !birthday) { alert("❌ Please fill all personal information."); return; }
+        if (isNaN(age) || age <= 0 || age > 120) { alert("❌ Age must be 1-120."); return; }
+        if (!appDate || !appTime || !appReason) { alert("❌ Please complete appointment details."); return; }
+        
+        let finalAllergies = (document.getElementById("hasAllergies").value === "yes") ? allergies : [];
+        
+        // Get existing patients from correct localStorage key
+        let patients = JSON.parse(localStorage.getItem("medicare_patients")) || [];
+        let newId = patients.length > 0 ? Math.max(...patients.map(p => p.id)) + 1 : 1;
+        
+        const newPatient = {
+            id: newId,
+            name: name,
+            age: parseInt(age),
+            birthday: birthday,
+            allergies: finalAllergies,
+            illnesses: illnesses,
+            appointments: [{ date: appDate, time: appTime, reason: appReason }]
+        };
+        
+        patients.push(newPatient);
+        localStorage.setItem("medicare_patients", JSON.stringify(patients));
+        
+        // Verification
+        let saved = JSON.parse(localStorage.getItem("medicare_patients"));
+        alert(`✅ Patient "${name}" saved!\nTotal patients: ${saved.length}\nAppointment: ${appDate} at ${appTime}`);
+        
+        window.location.href = "index.html";
+    };
+    
+    function escapeHtml(str) { return str.replace(/[&<>]/g, m => m==='&'?'&amp;':m==='<'?'&lt;':'&gt;'); }
+    
+    renderAllergies();
+    renderIllnesses();
+</script>
+</body>
+</html>

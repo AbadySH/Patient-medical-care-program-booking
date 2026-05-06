@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Patient Medical File</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #eef2f9; padding: 30px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        .card { background: white; border-radius: 32px; padding: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h2 { color: #1e3a8a; border-left: 5px solid #3b82f6; padding-left: 15px; margin-bottom: 20px; }
+        .info-grid { background: #f8fafc; border-radius: 20px; padding: 20px; margin-bottom: 25px; }
+        .info-row { display: flex; margin: 12px 0; }
+        .label { font-weight: 700; width: 130px; color: #0f172a; }
+        .section { margin-top: 30px; border-top: 2px solid #e2e8f0; padding-top: 20px; }
+        .section-title { font-size: 20px; font-weight: 700; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .item-list { background: #f1f5f9; border-radius: 20px; padding: 15px; margin-bottom: 20px; }
+        .item { background: white; padding: 10px 15px; border-radius: 40px; margin: 8px 0; display: flex; justify-content: space-between; align-items: center; }
+        .add-form { display: flex; gap: 10px; margin: 15px 0; flex-wrap: wrap; }
+        .add-form input { flex: 1; padding: 10px 16px; border-radius: 40px; border: 1px solid #cbd5e1; }
+        button { background: #3b82f6; color: white; border: none; padding: 8px 16px; border-radius: 40px; cursor: pointer; font-weight: 500; }
+        .delete-item { background: #ef4444; padding: 4px 12px; font-size: 12px; }
+        .appointment-card { background: white; border-radius: 16px; padding: 12px; margin-bottom: 12px; border-left: 4px solid #3b82f6; }
+        .appointment-date { font-weight: bold; color: #1e3a8a; }
+        .btn-back { background: #64748b; margin-right: 10px; }
+        .btn-edit-info { background: #eab308; }
+        .btn-danger { background: #ef4444; }
+        .flex-buttons { display: flex; gap: 10px; margin-top: 25px; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card" id="patientCard"></div>
+</div>
+<script>
+    const urlParams = new URLSearchParams(window.location.search);
+    let patientId = urlParams.get("id");
+    let patients = JSON.parse(localStorage.getItem("medicare_patients")) || [];
+    
+    function saveAll() { localStorage.setItem("medicare_patients", JSON.stringify(patients)); }
+    function escapeHtml(str) { return str.replace(/[&<>]/g, m => m==='&'?'&amp;':m==='<'?'&lt;':'&gt;'); }
+    
+    function render() {
+        if (!patients[patientId]) {
+            document.getElementById("patientCard").innerHTML = `<h2>❌ Patient not found</h2><a href="index.html"><button>Back</button></a>`;
+            return;
+        }
+        const p = patients[patientId];
+        if (!p.illnesses) p.illnesses = [];
+        if (!p.allergies) p.allergies = [];
+        if (!p.appointments) p.appointments = [];
+        
+        let illnessesHtml = "", allergiesHtml = "", appointmentsHtml = "";
+        p.illnesses.forEach((ill, idx) => { illnessesHtml += `<div class="item">${escapeHtml(ill)} <button class="delete-item" data-type="illness" data-idx="${idx}">🗑️</button></div>`; });
+        if (p.illnesses.length === 0) illnessesHtml = "<p><em>No recorded illnesses.</em></p>";
+        p.allergies.forEach((all, idx) => { allergiesHtml += `<div class="item">${escapeHtml(all)} <button class="delete-item" data-type="allergy" data-idx="${idx}">🗑️</button></div>`; });
+        if (p.allergies.length === 0) allergiesHtml = "<p><em>No known allergies.</em></p>";
+        p.appointments.forEach((app, idx) => { appointmentsHtml += `<div class="appointment-card"><div class="appointment-date">📅 ${app.date} at ${app.time}</div><div>📌 Reason: ${escapeHtml(app.reason)}</div><button class="delete-item" data-type="appointment" data-idx="${idx}" style="margin-top:8px;">Cancel Appointment</button></div>`; });
+        if (p.appointments.length === 0) appointmentsHtml = "<p><em>No appointments scheduled.</em></p>";
+        
+        const html = `
+            <div class="info-grid">
+                <div class="info-row"><div class="label">👤 Name:</div><div>${escapeHtml(p.name)}</div></div>
+                <div class="info-row"><div class="label">🎂 Age:</div><div>${p.age} years</div></div>
+                <div class="info-row"><div class="label">📅 Birthday:</div><div>${p.birthday || "—"}</div></div>
+                <div class="info-row"><div class="label">🆔 ID:</div><div>${p.id}</div></div>
+            </div>
+            <div class="section"><div class="section-title">💊 Medical Conditions</div><div class="item-list" id="illnessesList">${illnessesHtml}</div><div class="add-form"><input type="text" id="newIllness" placeholder="e.g. Hypertension..."><button id="addIllnessBtn">+ Add Condition</button></div></div>
+            <div class="section"><div class="section-title">🌿 Allergies</div><div class="item-list" id="allergiesList">${allergiesHtml}</div><div class="add-form"><input type="text" id="newAllergy" placeholder="e.g. Penicillin..."><button id="addAllergyBtn">+ Add Allergy</button></div></div>
+            <div class="section"><div class="section-title">📅 Appointments</div><div id="appointmentsList">${appointmentsHtml}</div><div class="add-form"><input type="date" id="appDate" style="flex:0.8;"><input type="time" id="appTime" style="flex:0.6;"><input type="text" id="appReason" placeholder="Reason" style="flex:2;"><button id="addAppointmentBtn">+ Book New</button></div></div>
+            <div class="flex-buttons"><button class="btn-back" onclick="window.location.href='index.html'">⬅ Back to List</button><button class="btn-edit-info" id="editInfoBtn">✏️ Edit Personal Info</button><button class="btn-danger" id="deletePatientBtn">🗑️ Delete Patient Record</button></div>
+        `;
+        document.getElementById("patientCard").innerHTML = html;
+        
+        document.getElementById("addIllnessBtn").onclick = () => { const val = document.getElementById("newIllness").value.trim(); if (val) { p.illnesses.push(val); saveAll(); render(); } };
+        document.getElementById("addAllergyBtn").onclick = () => { const val = document.getElementById("newAllergy").value.trim(); if (val) { p.allergies.push(val); saveAll(); render(); } };
+        document.getElementById("addAppointmentBtn").onclick = () => { const date = document.getElementById("appDate").value, time = document.getElementById("appTime").value, reason = document.getElementById("appReason").value.trim(); if (!date || !time || !reason) return alert("Fill all fields."); p.appointments.push({ date, time, reason }); saveAll(); render(); };
+        document.querySelectorAll('.delete-item').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const type = btn.getAttribute('data-type'), idx = parseInt(btn.getAttribute('data-idx'));
+                if (type === 'illness') p.illnesses.splice(idx, 1);
+                if (type === 'allergy') p.allergies.splice(idx, 1);
+                if (type === 'appointment') p.appointments.splice(idx, 1);
+                saveAll(); render();
+            });
+        });
+        document.getElementById("editInfoBtn").onclick = () => {
+            const newName = prompt("Edit name:", p.name);
+            if (newName && newName.trim()) p.name = newName.trim();
+            const newAge = prompt("Edit age:", p.age);
+            if (newAge && !isNaN(newAge) && newAge > 0 && newAge < 120) p.age = parseInt(newAge);
+            const newBirth = prompt("Edit birthday (YYYY-MM-DD):", p.birthday);
+            if (newBirth && newBirth.match(/^\d{4}-\d{2}-\d{2}$/)) p.birthday = newBirth;
+            saveAll(); render();
+        };
+        document.getElementById("deletePatientBtn").onclick = () => {
+            if (confirm(`PERMANENTLY delete ${p.name} and all records?`)) {
+                patients.splice(patientId, 1);
+                saveAll();
+                window.location.href = "index.html";
+            }
+        };
+    }
+    render();
+</script>
+</body>
+</html>

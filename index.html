@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediCare | Patient Manager</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #eef2f9;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .header {
+            background: white;
+            border-radius: 28px;
+            padding: 20px 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        h1 { font-size: 28px; background: linear-gradient(135deg, #1e3a8a, #3b82f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        button, .btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover { background: #2563eb; transform: translateY(-2px); }
+        .btn-outline { background: #e2e8f0; color: #1e293b; }
+        .btn-outline:hover { background: #cbd5e1; }
+        
+        /* Patient list only */
+        .patients-card {
+            background: white;
+            border-radius: 28px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .search-box {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        .search-box input {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 40px;
+            border: 1px solid #cbd5e1;
+            font-size: 14px;
+        }
+        .patient-item {
+            background: #f8fafc;
+            border-radius: 20px;
+            padding: 18px;
+            margin-bottom: 15px;
+            border-left: 5px solid #3b82f6;
+            transition: 0.2s;
+        }
+        .patient-item:hover { transform: translateX(4px); background: #f1f5f9; }
+        .patient-name { font-weight: 700; font-size: 20px; color: #0f172a; }
+        .patient-details { font-size: 14px; color: #475569; margin: 6px 0; }
+        .appointment-info {
+            background: #dbeafe;
+            border-radius: 16px;
+            padding: 10px 15px;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+        .next-appointment { font-weight: 600; color: #1e40af; }
+        .patient-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+        .btn-sm { padding: 6px 14px; font-size: 13px; }
+        .btn-edit { background: #eab308; }
+        .btn-delete { background: #ef4444; }
+        .empty-state { text-align: center; padding: 50px; color: #64748b; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🏥 MediCare Practice</h1>
+        <div class="toolbar">
+            <a href="add.html"><button>➕ New Patient Intake</button></a>
+            <button id="exportBtn" class="btn-outline">📁 Export JSON</button>
+            <button id="importBtn" class="btn-outline">📂 Import JSON</button>
+            <button id="refreshBtn" class="btn-outline">🔄 Refresh</button>
+        </div>
+    </div>
+    
+    <div class="patients-card">
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 Search by name...">
+        </div>
+        <div id="patientList"></div>
+    </div>
+</div>
+
+<script>
+    // ---------- Data handling (using same key as before) ----------
+    let patients = [];
+    
+    function loadPatients() {
+        const stored = localStorage.getItem("medicare_patients");
+        if (stored) {
+            patients = JSON.parse(stored);
+        } else {
+            // Demo patient with a future appointment (so you see relative time)
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const tomorrowStr = tomorrow.toISOString().slice(0,10);
+            patients = [
+                {
+                    id: 1,
+                    name: "Demo Patient",
+                    age: 30,
+                    birthday: "1994-01-01",
+                    allergies: ["None"],
+                    illnesses: ["Healthy"],
+                    appointments: [{ date: tomorrowStr, time: "10:30", reason: "Demo checkup" }]
+                }
+            ];
+            savePatients();
+        }
+        // Ensure arrays
+        patients = patients.map(p => ({
+            ...p,
+            illnesses: p.illnesses || [],
+            allergies: p.allergies || [],
+            appointments: p.appointments || []
+        }));
+        savePatients();
+    }
+    
+    function savePatients() {
+        localStorage.setItem("medicare_patients", JSON.stringify(patients));
+    }
+    
+    // Helper: get relative time until appointment (e.g., "in 2 days", "in 5 hours")
+    function getRelativeTime(appointment) {
+        if (!appointment || !appointment.date || !appointment.time) return null;
+        const appDateTime = new Date(`${appointment.date}T${appointment.time}:00`);
+        const now = new Date();
+        if (appDateTime <= now) return "overdue";
+        const diffMs = appDateTime - now;
+        const diffMins = Math.floor(diffMs / 60000);
+        if (diffMins < 60) return `in ${diffMins} minutes`;
+        const diffHours = Math.floor(diffMins / 60);
+        if (diffHours < 24) return `in ${diffHours} hour${diffHours !== 1 ? 's' : ''}`;
+        const diffDays = Math.floor(diffHours / 24);
+        return `in ${diffDays} day${diffDays !== 1 ? 's' : ''}`;
+    }
+    
+    // Find next upcoming appointment (nearest future)
+    function getNextAppointment(patient) {
+        if (!patient.appointments || patient.appointments.length === 0) return null;
+        const now = new Date();
+        const futureApps = patient.appointments.filter(app => {
+            const appDate = new Date(`${app.date}T${app.time}:00`);
+            return appDate > now;
+        });
+        if (futureApps.length === 0) return null;
+        futureApps.sort((a,b) => new Date(`${a.date}T${a.time}:00`) - new Date(`${b.date}T${b.time}:00`));
+        return futureApps[0];
+    }
+    
+    // ---------- Render patient list with upcoming appointment info ----------
+    function renderPatientList() {
+        const searchTerm = document.getElementById("searchInput").value.toLowerCase();
+        const filtered = patients.filter(p => p.name.toLowerCase().includes(searchTerm));
+        const container = document.getElementById("patientList");
+        
+        if (filtered.length === 0) {
+            container.innerHTML = `<div class="empty-state">📭 No patients found.<br><a href="add.html"><button style="margin-top:15px;">➕ Register new patient</button></a></div>`;
+            return;
+        }
+        
+        let html = "";
+        filtered.forEach((p, idx) => {
+            const originalIdx = patients.findIndex(orig => orig.id === p.id);
+            const nextApp = getNextAppointment(p);
+            let appointmentHtml = "";
+            if (nextApp) {
+                const relative = getRelativeTime(nextApp);
+                if (relative === "overdue") {
+                    appointmentHtml = `<div class="appointment-info">⚠️ Past appointment: ${nextApp.date} at ${nextApp.time} (${nextApp.reason})</div>`;
+                } else {
+                    appointmentHtml = `<div class="appointment-info">📅 <span class="next-appointment">Next: ${nextApp.date} at ${nextApp.time}</span> (${relative})<br>Reason: ${escapeHtml(nextApp.reason)}</div>`;
+                }
+            } else {
+                appointmentHtml = `<div class="appointment-info">📭 No upcoming appointments</div>`;
+            }
+            
+            html += `
+                <div class="patient-item">
+                    <div class="patient-name">${escapeHtml(p.name)}</div>
+                    <div class="patient-details">🎂 ${p.age} yrs &nbsp;|&nbsp; 📅 ${p.birthday || "—"}</div>
+                    <div class="patient-details">💊 ${p.illnesses.length} conditions &nbsp;|&nbsp; 🌿 ${p.allergies.length} allergies</div>
+                    ${appointmentHtml}
+                    <div class="patient-actions">
+                        <a href="view.html?id=${originalIdx}"><button class="btn-sm">📋 Full File</button></a>
+                        <button class="btn-sm btn-edit" data-idx="${originalIdx}">✏️ Edit</button>
+                        <button class="btn-sm btn-delete" data-idx="${originalIdx}">🗑️ Delete</button>
+                    </div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+        
+        // Edit buttons
+        document.querySelectorAll('.btn-edit').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const idx = parseInt(btn.getAttribute('data-idx'));
+                const p = patients[idx];
+                const newName = prompt("Edit name:", p.name);
+                if (newName && newName.trim()) p.name = newName.trim();
+                const newAge = prompt("Edit age:", p.age);
+                if (newAge && !isNaN(newAge) && newAge > 0 && newAge < 120) p.age = parseInt(newAge);
+                const newBirth = prompt("Edit birthday (YYYY-MM-DD):", p.birthday);
+                if (newBirth && newBirth.match(/^\d{4}-\d{2}-\d{2}$/)) p.birthday = newBirth;
+                savePatients();
+                renderPatientList();
+            });
+        });
+        // Delete buttons
+        document.querySelectorAll('.btn-delete').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const idx = parseInt(btn.getAttribute('data-idx'));
+                if (confirm(`Delete ${patients[idx].name} permanently?`)) {
+                    patients.splice(idx, 1);
+                    savePatients();
+                    renderPatientList();
+                }
+            });
+        });
+    }
+    
+    // ---------- Export/Import (unchanged) ----------
+    function exportData() {
+        const dataStr = JSON.stringify(patients, null, 2);
+        const blob = new Blob([dataStr], {type: "application/json"});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `medicare_patients_${new Date().toISOString().slice(0,19)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        alert("✅ Patients exported.");
+    }
+    
+    function importData() {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "application/json";
+        input.onchange = (e) => {
+            const file = e.target.files[0];
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const imported = JSON.parse(ev.target.result);
+                    if (Array.isArray(imported)) {
+                        patients = imported;
+                        savePatients();
+                        renderPatientList();
+                        alert(`✅ Imported ${imported.length} patients.`);
+                    } else throw new Error();
+                } catch(err) { alert("❌ Invalid JSON file."); }
+            };
+            reader.readAsText(file);
+        };
+        input.click();
+    }
+    
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, m => m==='&'?'&amp;':m==='<'?'&lt;':'&gt;');
+    }
+    
+    // Initialization
+    loadPatients();
+    renderPatientList();
+    
+    document.getElementById("searchInput").addEventListener("input", renderPatientList);
+    document.getElementById("exportBtn").addEventListener("click", exportData);
+    document.getElementById("importBtn").addEventListener("click", importData);
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+        loadPatients();
+        renderPatientList();
+    });
+</script>
+</body>
+</html>
